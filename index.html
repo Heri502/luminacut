@@ -333,7 +333,7 @@ background:rgba(255,255,255,.07);color:var(--mut);font-size:14px;line-height:1;d
   <div class="tabs" id="tabs"></div>
 </div>
 
-<input type="file" id="filePick" accept="video/*" multiple hidden>
+<input type="file" id="filePick" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.3gp,.avi" multiple hidden>
 <input type="file" id="musicPick" accept="audio/*" hidden>
 <input type="file" id="bgPick" accept="image/*" hidden>
 <div class="toast" id="toast"></div>
@@ -497,11 +497,14 @@ async function idbPut(p){const db=await idb();return new Promise((res,rej)=>{con
 async function idbAll(){const db=await idb();return new Promise(res=>{const out=[];const rq=db.transaction("projects").objectStore("projects").openCursor();rq.onsuccess=e=>{const c=e.target.result;if(c){out.push(c.value);c.continue()}else res(out.sort((a,b)=>b.updated-a.updated))};rq.onerror=()=>res([])})}
 async function idbDel(id){const db=await idb();return new Promise(res=>{const tx=db.transaction("projects","readwrite");tx.objectStore("projects").delete(id);tx.oncomplete=res})}
 let saveT;
+let bigWarned=false;
 function autosave(){clearTimeout(saveT);saveT=setTimeout(async()=>{
  if(!clips.length)return;
+ const totalBytes=clips.reduce((a,c)=>a+(c.blob?c.blob.size:0),0);
+ if(totalBytes>120*1024*1024){if(!bigWarned){bigWarned=true;toast("Video besar: proyek tidak disimpan otomatis di HP, tapi tetap bisa diedit & diekspor")}return}
  if(!projId)projId="p"+Date.now();
  try{await idbPut({id:projId,name:projName,updated:Date.now(),S:JSON.parse(JSON.stringify(S)),
-  clips:clips.map(c=>({name:c.name,blob:c.blob,start:c.start,end:c.end,speed:c.speed,thumb:c.thumb}))})}catch(e){}
+  clips:clips.map(c=>({name:c.name,blob:c.blob,dur:c.dur,start:c.start,end:c.end,speed:c.speed,thumb:c.thumb}))})}catch(e){}
 },700)}
 async function renderProjects(){
  const list=await idbAll();const box=$("#projList");
@@ -513,7 +516,9 @@ async function renderProjects(){
   b.onclick=async e=>{
    if(e.target.closest("[data-del]")){await idbDel(p.id);renderProjects();toast("Proyek dihapus");return}
    projId=p.id;projName=p.name;S=Object.assign(DEF(),p.S);clips=[];
+   toast("Membuka proyek...");
    for(const c of p.clips)await addClip(c.blob,c.name,c);
+   if(!clips.length){toast("Video proyek ini tidak bisa dibaca lagi di HP ini");return}
    openEditor();toast("Proyek dibuka: "+p.name)};
   box.appendChild(b)})}
 
@@ -1239,20 +1244,63 @@ function postEfek(c2,W,H){
 }
 
 /* ===== Klip & putar ===== */
-function probeVideo(url){return new Promise(res=>{const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="metadata";
- v.onloadedmetadata=()=>{v.currentTime=Math.min(0.6,(v.duration||1)/3)};
- v.onseeked=()=>{const c=document.createElement("canvas");c.width=148;c.height=172;const x=c.getContext("2d");
-  const sc=Math.max(148/v.videoWidth,172/v.videoHeight);
-  x.drawImage(v,(148-v.videoWidth*sc)/2,(172-v.videoHeight*sc)/2,v.videoWidth*sc,v.videoHeight*sc);
-  res({dur:v.duration||0,thumb:c.toDataURL("image/jpeg",.72)})};
- v.onerror=()=>res({dur:0,thumb:""});v.src=url})}
+function probeMeta(url,timeoutMs=7000){return new Promise(res=>{
+ const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="metadata";
+ let done=false;
+ const finish=(ok,dur)=>{if(done)return;done=true;clearTimeout(tmr);
+  try{v.removeAttribute("src");v.load()}catch(e){}
+  res({ok:!!ok,dur:isFinite(dur)&&dur>0?dur:0,w:v.videoWidth||0,h:v.videoHeight||0})};
+ const tmr=setTimeout(()=>finish(v.readyState>=1&&v.videoWidth>0,v.duration),timeoutMs);
+ v.onloadedmetadata=()=>{
+  if(isFinite(v.duration)&&v.duration>0){finish(v.videoWidth>0,v.duration);return}
+  // sebagian MP4/WebM melaporkan durasi Infinity: lompat jauh supaya durasi asli muncul
+  v.ondurationchange=()=>{if(isFinite(v.duration)&&v.duration>0)finish(v.videoWidth>0,v.duration)};
+  try{v.currentTime=1e7}catch(e){finish(v.videoWidth>0,0)}
+ };
+ v.onerror=()=>finish(false,0);
+ v.src=url;
+})}
+function probeThumb(url,dur){return new Promise(res=>{
+ const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";
+ let done=false;
+ const finish=thumb=>{if(done)return;done=true;clearTimeout(tmr);
+  try{v.removeAttribute("src");v.load()}catch(e){}res(thumb||"")};
+ const tmr=setTimeout(()=>finish(""),3500);
+ const snap=()=>{try{
+   if(!v.videoWidth)return finish("");
+   const c=document.createElement("canvas");c.width=148;c.height=172;const x=c.getContext("2d");
+   const sc=Math.max(148/v.videoWidth,172/v.videoHeight);
+   x.drawImage(v,(148-v.videoWidth*sc)/2,(172-v.videoHeight*sc)/2,v.videoWidth*sc,v.videoHeight*sc);
+   finish(c.toDataURL("image/jpeg",.72));
+  }catch(e){finish("")}};
+ v.onloadeddata=()=>{try{v.currentTime=Math.min(0.6,Math.max(0,(dur||1)/3))}catch(e){snap()}};
+ v.onseeked=snap;
+ v.onerror=()=>finish("");
+ v.src=url;
+})}
+function thumbPlaceholder(name){
+ const c=document.createElement("canvas");c.width=148;c.height=172;const x=c.getContext("2d");
+ const g=x.createLinearGradient(0,0,148,172);g.addColorStop(0,"#ff5c1a");g.addColorStop(1,"#8b5cf6");
+ x.fillStyle=g;x.fillRect(0,0,148,172);x.fillStyle="rgba(255,255,255,.92)";
+ x.font="900 54px system-ui";x.textAlign="center";x.textBaseline="middle";
+ x.fillText((name||"V").trim().charAt(0).toUpperCase()||"V",74,86);
+ return c.toDataURL("image/jpeg",.72);
+}
 async function addClip(blob,name,saved){
  const url=URL.createObjectURL(blob);
- const meta=saved&&saved.thumb?{dur:0,thumb:saved.thumb}:await probeVideo(url);
- let dur=meta.dur;
- if(!dur){dur=await new Promise(res=>{const v=document.createElement("video");v.preload="metadata";v.onloadedmetadata=()=>res(v.duration||0);v.onerror=()=>res(0);v.src=url})}
- clips.push({id:"c"+Date.now()+Math.random().toString(36).slice(2,6),name:name||"Video",blob,url,dur,
-  start:saved?saved.start:0,end:saved?saved.end:dur,speed:saved?saved.speed:1,thumb:meta.thumb});
+ const meta=await probeMeta(url);
+ const dur=meta.dur||(saved&&saved.dur)||0;
+ if(!meta.ok||!dur){try{URL.revokeObjectURL(url)}catch(e){}return null}
+ const clip={id:"c"+Date.now()+Math.random().toString(36).slice(2,6),name:name||"Video",blob,url,dur,
+  start:saved?Math.min(saved.start||0,Math.max(0,dur-0.1)):0,
+  end:saved&&saved.end?Math.min(saved.end,dur):dur,
+  speed:saved?saved.speed:1,thumb:(saved&&saved.thumb)||thumbPlaceholder(name)};
+ if(clip.end<=clip.start)clip.end=dur;
+ clips.push(clip);
+ if(!(saved&&saved.thumb)){
+  probeThumb(url,dur).then(t=>{if(t){clip.thumb=t;if($("#editor").style.display!=="none")renderTimeline()}});
+ }
+ return clip;
 }
 function loadClip(i,offset=0){
  if(!clips[i])return;cur=i;const c=clips[i];
@@ -1325,15 +1373,31 @@ function syncClipUI(){
  $("#trimStartO").textContent=fmt(c.start);$("#trimEndO").textContent=fmt(c.end);
  $$("#speedChips .chip").forEach(b=>b.classList.toggle("on",+b.dataset.v===c.speed));
 }
+let memuatVideo=false;
 $("#filePick").onchange=async e=>{
  const files=[...e.target.files];e.target.value="";
- if(!files.length)return;
+ if(!files.length||memuatVideo)return;
+ memuatVideo=true;
+ closeModal();
  toast("Memuat "+files.length+" video...");
- for(const f of files)await addClip(f,f.name.replace(/\.[^.]+$/,""));
+ let ok=0,gagal=[];
+ try{
+  for(const f of files){
+   try{
+    const c=await addClip(f,f.name.replace(/\.[^.]+$/,""));
+    if(c)ok++;else gagal.push(f.name);
+   }catch(err){gagal.push(f.name)}
+  }
+ }finally{memuatVideo=false}
+ if(!ok){
+  toast("Video tidak bisa dibaca HP ini. Coba video MP4 dari kamera/galeri, jangan MOV/HEVC hasil kiriman.");
+  return;
+ }
  if(pendingTemplate){Object.assign(S,pendingTemplate.apply);if(pendingTemplate.apply.makeup)applyMakeup(pendingTemplate.apply.makeup);pendingTemplate=null}
  openEditor();
  if(pendingTab){showTab(pendingTab);pendingTab=null}
- autosave();toast(clips.length+" klip siap diedit");
+ autosave();
+ toast(gagal.length?ok+" klip siap, "+gagal.length+" video tidak terbaca formatnya":clips.length+" klip siap diedit");
 };
 function openEditor(){
  $("#home").style.display="none";$("#editor").style.display="flex";
@@ -1749,7 +1813,7 @@ function bindUI(){
  bindSlider("#trimEnd",()=>clips[cur]?.end||0,v=>{const c=clips[cur];if(c){c.end=clamp(v,c.start+0.2,c.dur);renderTimeline()}},v=>fmt(v));
  $$("#speedChips .chip").forEach(b=>b.onclick=()=>{snapshot();if(clips[cur]){clips[cur].speed=+b.dataset.v;video.playbackRate=+b.dataset.v;renderTimeline();syncClipUI();autosave()}});
  $("#clipLeft").onclick=()=>moveClip(-1);$("#clipRight").onclick=()=>moveClip(1);
- $("#clipDup").onclick=async()=>{snapshot();const c=clips[cur];await addClip(c.blob,c.name+" salinan",{start:c.start,end:c.end,speed:c.speed,thumb:c.thumb});renderTimeline();autosave();toast("Klip diduplikat")};
+ $("#clipDup").onclick=async()=>{snapshot();const c=clips[cur];const d=await addClip(c.blob,c.name+" salinan",{dur:c.dur,start:c.start,end:c.end,speed:c.speed,thumb:c.thumb});renderTimeline();autosave();toast(d?"Klip diduplikat":"Klip gagal diduplikat")};
  $("#clipDel").onclick=()=>{if(clips.length<2)return toast("Minimal satu klip");snapshot();clips.splice(cur,1);cur=0;seekTo(0);renderTimeline();autosave();toast("Klip dihapus")};
  bindChips("#transChips",()=>S.transition,v=>S.transition=v);
  bindChips("#ratioChips",()=>S.ratio,v=>{S.ratio=v;applyRatio()});
