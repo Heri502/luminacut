@@ -250,6 +250,20 @@ display:grid;place-items:center;color:#fff;font-weight:900;font-size:19px}
 border-radius:11px;padding:9px 13px;font-size:12.5px}
 .adbanner .adclose{position:absolute;top:5px;right:6px;width:24px;height:24px;border:0;border-radius:8px;
 background:rgba(255,255,255,.07);color:var(--mut);font-size:14px;line-height:1;display:grid;place-items:center}
+
+/* akun + download aplikasi */
+#profileBtn{display:flex;align-items:center;gap:7px}
+#profileBtn img{width:24px;height:24px;border-radius:50%;object-fit:cover}
+.acctcard{display:flex;align-items:center;gap:12px;background:linear-gradient(180deg,#1a1a24,#121218);border:1px solid rgba(255,255,255,.09);border-radius:20px;padding:14px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
+.acctcard img.av{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:0 0 46px}
+.acctcard .avinit{width:46px;height:46px;border-radius:50%;flex:0 0 46px;display:grid;place-items:center;background:var(--grad);color:#fff;font-weight:900;font-size:19px}
+.acctcard b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acctcard span{color:var(--mut);font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlcard{background:linear-gradient(135deg,rgba(255,92,26,.16),rgba(139,92,246,.14)),#121218;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:16px;margin-bottom:18px;box-shadow:var(--shadow-sm)}
+.dlcard h4{margin:0 0 4px;font-size:16px}.dlcard p{margin:0 0 12px;color:var(--mut);font-size:13px;line-height:1.5}
+.dlrow{display:flex;gap:10px}.dlrow .btn{flex:1;text-align:center;text-decoration:none}
+.btn.dl{display:block;text-align:center;text-decoration:none;margin:10px 0}
+.gbtnwrap{display:flex;justify-content:center;margin:14px 0 6px;min-height:44px}
 </style>
 </head>
 <body>
@@ -266,6 +280,7 @@ background:rgba(255,255,255,.07);color:var(--mut);font-size:14px;line-height:1;d
   <div class="sp"></div>
   <button class="iconbtn" id="undoBtn" title="Urungkan"></button>
   <button class="iconbtn" id="redoBtn" title="Ulangi"></button>
+  <button class="iconbtn" id="profileBtn">Masuk</button>
   <button class="iconbtn" id="dlAppBtn">Unduh App</button>
 </div>
 
@@ -275,6 +290,16 @@ background:rgba(255,255,255,.07);color:var(--mut);font-size:14px;line-height:1;d
     <p>Gabung banyak klip, transisi, makeup mengikuti wajah, subtitle otomatis, sampai ekspor 1080p. Semua diproses langsung di HP-mu — video tidak diunggah ke mana pun.</p>
     <div class="badges"><span>50 EFEK</span><span>26 AUDIO</span><span>EKSPOR 1080P</span><span>TANPA UNGGAH VIDEO</span><span>SEMUA FITUR GRATIS</span></div>
     <button class="btn" id="newProjBtn">Proyek Baru — Pilih Video</button>
+  </div>
+
+  <div class="acctcard" id="acctCard"></div>
+  <div class="dlcard" id="dlCard">
+    <h4>Download Aplikasi LuminaCut</h4>
+    <p>Pasang di HP supaya tinggal ketuk ikon LuminaCut, atau unduh APK-nya. Semua fitur gratis, tanpa login pun bisa edit.</p>
+    <div class="dlrow">
+      <button class="btn" id="installAppBtn">Pasang Aplikasi</button>
+      <a class="btn ghost" href="luminacut.apk" download>Unduh APK</a>
+    </div>
   </div>
   <h3 class="sec">Fitur Unggulan</h3>
   <div class="grid" id="featGrid"></div>
@@ -1865,14 +1890,97 @@ function downloadSrt(){
 /* unduh aplikasi */
 let installPrompt=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e});
-$("#dlAppBtn").onclick=async()=>{
- if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;return}
- showModal(`<h3>Download Aplikasi LuminaCut</h3>
-  <p>Pasang di HP supaya tinggal ketuk ikonnya, atau unduh APK-nya.</p>
-  <a class="btn dl" href="luminacut.apk" download>Unduh APK LuminaCut</a>
-  <p>Pasang tanpa APK: di Chrome ketuk menu titik tiga, lalu "Tambahkan ke layar utama".</p>
+async function pasangAplikasi(){
+ if(installPrompt){installPrompt.prompt();const c=await installPrompt.userChoice;installPrompt=null;
+  if(c&&c.outcome==="accepted")toast("LuminaCut terpasang di HP");return}
+ showModal(`<h3>Pasang Aplikasi LuminaCut</h3>
+  <p>Di Chrome ketuk menu titik tiga di kanan atas, lalu pilih <b>Tambahkan ke layar utama</b> atau <b>Instal aplikasi</b>. Ikon LuminaCut akan muncul di HP-mu.</p>
+  <a class="btn dl" href="luminacut.apk" download>Atau Unduh APK LuminaCut</a>
   <button class="btn ghost dl" onclick="closeModal()" style="width:100%">Tutup</button>`);
-};
+}
+function bukaDownload(){
+ showModal(`<h3>Download Aplikasi LuminaCut</h3>
+  <p>Pasang di HP supaya tinggal ketuk ikonnya, atau unduh APK-nya. Semua fitur gratis.</p>
+  <button class="btn dl" id="mInstallBtn" style="width:100%">Pasang Aplikasi</button>
+  <a class="btn ghost dl" href="luminacut.apk" download>Unduh APK LuminaCut</a>
+  <button class="btn ghost dl" onclick="closeModal()" style="width:100%">Tutup</button>`);
+ $("#mInstallBtn").onclick=pasangAplikasi;
+}
+$("#dlAppBtn").onclick=bukaDownload;
+$("#installAppBtn").onclick=pasangAplikasi;
+/* ===== login Google asli (token diverifikasi server, pola Kopdar.id) ===== */
+const API_BASE="https://luminacut.temandekat62.workers.dev";
+let authUser=null,authCfg=null;
+try{authUser=JSON.parse(localStorage.getItem("luminacut_user")||"null")}catch(e){}
+function escH(t){return String(t||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderAcct(){
+ const b=$("#profileBtn"),card=$("#acctCard");if(!b||!card)return;
+ if(authUser&&authUser.email){
+  b.innerHTML=(authUser.picture?`<img src="${escH(authUser.picture)}" alt="">`:"")+escH((authUser.name||"Akun").split(" ")[0]);
+  card.innerHTML=(authUser.picture?`<img class="av" src="${escH(authUser.picture)}" alt="">`:`<div class="avinit">${escH((authUser.name||"L")[0].toUpperCase())}</div>`)
+   +`<div style="flex:1;min-width:0"><b>${escH(authUser.name||"Pengguna LuminaCut")}</b><span>${escH(authUser.email)}</span><span>Masuk dengan Google — proyekmu tersimpan di HP ini</span></div>`
+   +`<button class="iconbtn" id="logoutBtn">Keluar</button>`;
+  $("#logoutBtn").onclick=keluarAkun;
+ }else{
+  b.textContent="Masuk";
+  card.innerHTML=`<div class="avinit">L</div><div style="flex:1;min-width:0"><b>Profil LuminaCut</b><span>Masuk dengan Google untuk profilmu. Semua fitur tetap gratis tanpa login.</span></div>`
+   +`<button class="btn" id="loginBtn" style="padding:10px 16px">Masuk</button>`;
+  $("#loginBtn").onclick=bukaLogin;
+ }
+}
+async function keluarAkun(){
+ try{await fetch(API_BASE+"/api/auth/logout",{method:"POST",credentials:"include"})}catch(e){}
+ authUser=null;localStorage.removeItem("luminacut_user");localStorage.removeItem("luminacut_token");
+ renderAcct();toast("Sudah keluar akun");
+}
+function loadScript(src){return new Promise((res,rej)=>{const t=document.createElement("script");t.src=src;t.onload=res;t.onerror=rej;document.head.appendChild(t)})}
+async function bukaLogin(){
+ if(authUser&&authUser.email){
+  showModal(`<h3>${escH(authUser.name||"Akun LuminaCut")}</h3><p>${escH(authUser.email)}</p>
+   <p>Masuk dengan Google. Semua fitur LuminaCut gratis.</p>
+   <button class="btn dl" id="mLogoutBtn" style="width:100%">Keluar Akun</button>
+   <button class="btn ghost dl" onclick="closeModal()" style="width:100%">Tutup</button>`);
+  $("#mLogoutBtn").onclick=()=>{closeModal();keluarAkun()};return;
+ }
+ showModal(`<h3>Masuk LuminaCut</h3>
+  <p>Lanjutkan dengan Google untuk profilmu. Semua fitur edit tetap gratis, tanpa login pun bisa.</p>
+  <div class="gbtnwrap" id="gBtnWrap"><span class="kbd">Menyiapkan login Google...</span></div>
+  <button class="btn ghost dl" onclick="closeModal()" style="width:100%">Nanti Saja</button>`);
+ try{
+  if(!authCfg)authCfg=await (await fetch(API_BASE+"/api/auth/config")).json();
+  if(!authCfg.google||!authCfg.google.configured){
+   $("#gBtnWrap").innerHTML='<span class="kbd">Login Google sedang diaktifkan. Coba lagi sebentar lagi — semua fitur tetap bisa dipakai gratis sekarang.</span>';return;
+  }
+  await loadScript("https://accounts.google.com/gsi/client");
+  const ret=location.hostname.endsWith("workers.dev")?"workers":"github";
+  google.accounts.id.initialize({client_id:authCfg.google.client_id,ux_mode:"redirect",
+   login_uri:API_BASE+"/api/auth/google/redirect/"+ret,auto_select:false,cancel_on_tap_outside:true});
+  $("#gBtnWrap").innerHTML="";
+  google.accounts.id.renderButton($("#gBtnWrap"),{theme:"filled_black",size:"large",shape:"pill",text:"continue_with",locale:"id",width:280});
+ }catch(e){const w=$("#gBtnWrap");if(w)w.innerHTML='<span class="kbd">Login Google belum bisa dimuat. Periksa internet, lalu coba lagi.</span>'}
+}
+$("#profileBtn").onclick=bukaLogin;
+(function tangkapAuth(){
+ const h=location.hash||"";
+ if(h.startsWith("#luminacut_auth=")){
+  try{const d=JSON.parse(atob(h.slice(16).replace(/-/g,"+").replace(/_/g,"/")));
+   if(d&&d.user&&d.user.email){authUser=d.user;localStorage.setItem("luminacut_user",JSON.stringify(d.user));
+    if(d.token)localStorage.setItem("luminacut_token",d.token);
+    setTimeout(()=>toast("Selamat datang, "+(d.user.name||"")+"!"),300);}
+  }catch(e){}
+  history.replaceState(null,"",location.pathname+location.search);
+ }
+ if(h.startsWith("#luminacut_auth_error=")){
+  setTimeout(()=>toast(decodeURIComponent(h.slice(22))),300);
+  history.replaceState(null,"",location.pathname+location.search);
+ }
+ renderAcct();
+ const tok=localStorage.getItem("luminacut_token");
+ if(tok)fetch(API_BASE+"/api/auth/session",{headers:{Authorization:"Bearer "+tok},credentials:"include"})
+  .then(async r=>{if(r.status===401){authUser=null;localStorage.removeItem("luminacut_user");localStorage.removeItem("luminacut_token");renderAcct();return}
+   if(r.ok){const d=await r.json();if(d.user){authUser=d.user;localStorage.setItem("luminacut_user",JSON.stringify(d.user));renderAcct()}}})
+  .catch(()=>{});
+})();
 /* drag box preview */
 const _draw=drawFrame;
 drawFrame=function(t,o){_draw(t,o);if(S._dragBox&&t===stage){const c2=t.getContext("2d");

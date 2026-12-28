@@ -1,4 +1,4 @@
-const C='luminacut-v3';
+const C='luminacut-v4';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','banners/hero.jpg','banners/features.jpg','banners/templates.jpg','banners/people2.jpg'])).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);
