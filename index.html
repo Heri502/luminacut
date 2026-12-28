@@ -1614,6 +1614,7 @@ function pickMime(){
  return "";
 }
 async function exportVideo({livePhoto=false}={}){
+ if(exporting)return toast("Ekspor sedang berjalan, tunggu sampai selesai");
  if(!clips.length)return toast("Pilih video dulu");
  const mime=pickMime();
  if(!mime)return toast("Browser ini belum mendukung ekspor video. Pakai Chrome terbaru.");
@@ -1640,48 +1641,80 @@ async function exportVideo({livePhoto=false}={}){
   exportDest=dest;
  }catch(e){}
  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:(livePhoto?8:S.bitrate)*1000000,audioBitsPerSecond:192000});
- const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- rec.onerror=e=>{toast("Ekspor gagal: "+(e.error&&e.error.message||"perekam error"))};
+ const chunks=[];let recErr="";
+ rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ rec.onerror=e=>{recErr=(e.error&&e.error.message)||"perekam error"};
  const dur=livePhoto?3:(S.motion==="slowmo"?totalDur()/.55:S.motion==="freeze"?totalDur()+Math.floor(totalDur()/2.4)*.5:totalDur());
  const startAt=livePhoto?clamp(playT,0,Math.max(0,totalDur()-3.05)):0;
  showModal(`<h3>${livePhoto?"Membuat Live Photo":"Mengekspor video"} ${ew}×${eh}</h3>
   <p>Berjalan real-time ${fmt(dur)}. Jangan tutup halaman ini.</p>
   <div class="prog"><i id="expProg"></i></div><p class="kbd" id="expLbl">0%</p>`);
  const wasPlaying=playing;exporting=true;
- seekTo(startAt);
- await new Promise(r=>setTimeout(r,350));
- paintOut();
- rec.start(250);
- startMusic(dest);
- setPlaying(true);
- const t0=performance.now();
- await new Promise(res=>{
-  const iv=setInterval(()=>{
-   paintOut();
-   const el=(performance.now()-t0)/1000;
-   const p=clamp(el/dur*100,0,100);
-   const bar=$("#expProg"),lbl=$("#expLbl");
-   if(bar)bar.style.width=p+"%";if(lbl)lbl.textContent=Math.round(p)+"% • "+fmt(el)+" / "+fmt(dur);
-   if(livePhoto&&!playing&&el<dur-0.1){seekTo(startAt);setPlaying(true)}
-   if(el>=dur){clearInterval(iv);res()}
-  },33);
- });
- setPlaying(false);stopMusic();exportDest=null;
- try{rec.requestData()}catch(e){}
- await new Promise(r=>setTimeout(r,250));
- await new Promise(r=>{rec.onstop=r;rec.stop()});
- await new Promise(r=>setTimeout(r,150));
- const ext=mime.includes("mp4")?"mp4":"webm";
- const blob=new Blob(chunks,{type:mime.split(";")[0]});
- const url=URL.createObjectURL(blob);
- const name=(livePhoto?"luminacut-livephoto":"luminacut-"+projName.replace(/[^\w-]+/g,"-").toLowerCase())+"."+ext;
- showModal(`<h3>${livePhoto?"Live Photo jadi":"Video jadi"}</h3>
-  <p>${ew}×${eh} • ${(blob.size/1048576).toFixed(1)} MB • format ${ext.toUpperCase()}${ext==="webm"?" (browser ini tidak bisa MP4; WebM tetap bisa diputar di HP Android)":""}</p>
-  <video class="result" src="${url}" controls autoplay loop muted playsinline></video>
-  <a class="btn dl" href="${url}" download="${name}">Unduh ${name}</a>
-  <button class="btn ghost dl" onclick="closeModal()" style="width:100%">Tutup</button>`);
- out.remove();exporting=false;
- if(wasPlaying)setPlaying(true);
+ let blob=null;
+ try{
+  seekTo(startAt);
+  await new Promise(r=>setTimeout(r,350));
+  paintOut();
+  rec.start(1000);
+  startMusic(dest);
+  setPlaying(true);
+  const t0=performance.now();
+  await new Promise(res=>{
+   const iv=setInterval(()=>{
+    try{paintOut()}catch(e){}
+    const el=(performance.now()-t0)/1000;
+    const p=clamp(el/dur*100,0,100);
+    const bar=$("#expProg"),lbl=$("#expLbl");
+    if(bar)bar.style.width=p+"%";
+    if(lbl)lbl.textContent=el>=dur?"100% • Menyelesaikan file…":Math.round(p)+"% • "+fmt(el)+" / "+fmt(dur);
+    if(livePhoto&&!playing&&el<dur-0.1){seekTo(startAt);setPlaying(true)}
+    if(el>=dur){clearInterval(iv);res()}
+   },33);
+  });
+  // Finalisasi: jangan pernah menggantung menunggu onstop.
+  // Di sebagian HP Chrome, onstop tidak terpicu sesudah rekaman panjang,
+  // atau stop() melempar error karena perekam sudah berhenti sendiri.
+  setPlaying(false);stopMusic();exportDest=null;
+  const lbl=$("#expLbl");if(lbl)lbl.textContent="100% • Menyelesaikan file…";
+  await new Promise(res=>{
+   let done=false;const fin=()=>{if(!done){done=true;res()}};
+   const guard=setTimeout(fin,8000);
+   rec.onstop=()=>{clearTimeout(guard);fin()};
+   try{if(rec.state==="recording")rec.requestData()}catch(e){}
+   setTimeout(()=>{
+    try{
+     if(rec.state!=="inactive")rec.stop();
+     else{clearTimeout(guard);fin()}
+    }catch(e){clearTimeout(guard);fin()}
+   },300);
+  });
+  await new Promise(r=>setTimeout(r,200));
+  const ext=mime.includes("mp4")?"mp4":"webm";
+  blob=new Blob(chunks,{type:mime.split(";")[0]});
+  if(!blob.size)throw new Error(recErr||"file hasil kosong");
+  const url=URL.createObjectURL(blob);
+  const name=(livePhoto?"luminacut-livephoto":"luminacut-"+projName.replace(/[^\w-]+/g,"-").toLowerCase())+"."+ext;
+  showModal(`<h3>${livePhoto?"Live Photo jadi":"Video jadi"}</h3>
+   <p>${ew}×${eh} • ${(blob.size/1048576).toFixed(1)} MB • format ${ext.toUpperCase()}${ext==="webm"?" (browser ini tidak bisa MP4; WebM tetap bisa diputar di HP Android)":""}</p>
+   <video class="result" src="${url}" controls autoplay loop muted playsinline></video>
+   <a class="btn dl" id="expDl" href="${url}" download="${name}" style="width:100%;text-align:center">Unduh Hasil</a>
+   <p class="kbd">Unduhan dimulai otomatis. Kalau belum terunduh, ketuk tombol Unduh Hasil di atas.</p>
+   <button class="btn ghost dl" onclick="closeModal()" style="width:100%">Tutup</button>`);
+  // Unduh otomatis; tombol di atas tetap ada sebagai cadangan.
+  // URL blob sengaja tidak di-revoke supaya unduhan/pratinjau tidak putus.
+  setTimeout(()=>{const a=$("#expDl");if(a)a.click()},400);
+ }catch(err){
+  try{if(rec.state!=="inactive")rec.stop()}catch(e){}
+  showModal(`<h3>Ekspor gagal</h3>
+   <p>${(err&&err.message)||recErr||"Terjadi kesalahan saat menyelesaikan file."}</p>
+   <p class="kbd">Coba lagi, atau turunkan resolusi ke 720p bila video sangat panjang.</p>
+   <button class="btn dl" onclick="closeModal()" style="width:100%">Tutup</button>`);
+ }finally{
+  setPlaying(false);stopMusic();exportDest=null;
+  try{stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  out.remove();exporting=false;
+  if(wasPlaying)setPlaying(true);
+ }
  return blob;
 }
 function showModal(html){$("#modalBox").innerHTML=html;$("#modal").classList.add("on")}
