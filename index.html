@@ -459,7 +459,7 @@ const DEF=()=>({
  text:"",textSize:44,textColor:"#ffffff",textY:82,textBg:true,textAnim:"",motion:"",mask:"",
  sticker:"",stickerX:82,stickerY:16,stickerSize:64,stickerAnim:"",
  music:"",musicName:"",musicVol:60,sfxVol:90,sfx:[],videoVol:100,
- subs:[],subOn:true,subSize:30,
+ subs:[],subOn:true,subSize:30,subStyle:"karaoke",ttsText:"",ttsRate:100,ttsPitch:100,
  coverT:0,exportRes:"1080",bitrate:12});
 let S=DEF();
 let clips=[]; // {id,name,url,blob,dur,start,end,speed,thumb}
@@ -552,7 +552,15 @@ const TEMPLATES=[
  {char:"dj",name:"DJ Pargoy Viral",apply:{efek:"digicam",cerah:"rosy",cerahAmt:50,hd:70,transition:"zoom",music:"dj",text:"PARGOY TIME",ratio:"9:16"}},
  {char:"sine",name:"Sinematik Film",apply:{efek:"concert",contrast:112,satur:88,warm:18,transition:"fade",music:"piano",ratio:"16:9",text:""}},
  {char:"vlog",name:"Vlog Cerah",apply:{cerah:"ivory",cerahAmt:65,makeup:"natural",smooth:45,blush:35,lip:30,hd:50,music:"chill",ratio:"9:16"}},
- {char:"aest",name:"Aesthetic Lembut",apply:{efek:"live2d",cerah:"mauve",cerahAmt:55,satur:92,transition:"slide",music:"chill",ratio:"1:1"}}];
+ {char:"aest",name:"Aesthetic Lembut",apply:{efek:"live2d",cerah:"mauve",cerahAmt:55,satur:92,transition:"slide",music:"chill",ratio:"1:1"}},
+ {char:"dj",name:"Promo Toko",apply:{efek:"digicam",hd:80,cerah:"ivory",cerahAmt:45,transition:"whip",music:"pop",text:"PROMO HARI INI",ratio:"9:16"}},
+ {char:"sine",name:"Ulang Tahun",apply:{efek:"confetti",cerah:"rosy",cerahAmt:55,transition:"zoom",music:"pop",text:"SELAMAT ULANG TAHUN",ratio:"9:16"}},
+ {char:"vlog",name:"Kuliner Viral",apply:{efek:"lutkodak",hd:65,satur:118,transition:"slide",music:"acoustic",text:"ENAK BANGET",ratio:"9:16"}},
+ {char:"aest",name:"Travel Cerah",apply:{efek:"sunset",hd:60,cerah:"ivory",cerahAmt:40,transition:"fade",music:"chill",ratio:"16:9"}},
+ {char:"dj",name:"Olahraga Semangat",apply:{efek:"flashbeat",hd:70,contrast:112,transition:"glitch",music:"dj",text:"SEMANGAT",ratio:"9:16"}},
+ {char:"sine",name:"Wedding Elegan",apply:{efek:"glow",cerah:"mauve",cerahAmt:45,makeup:"natural",transition:"fade",music:"piano",ratio:"9:16"}},
+ {char:"vlog",name:"Tutorial Cepat",apply:{hd:75,cerah:"ivory",cerahAmt:50,transition:"slide",music:"lofi",text:"CARA CEPAT",ratio:"9:16"}},
+ {char:"aest",name:"Quotes Malam",apply:{efek:"nightcity",contrast:112,transition:"circle",music:"jazz",ratio:"9:16"}}];
 let pendingTab=null,pendingTemplate=null,pendingNew=false,pendingName=null;
 function mulaiProyekBaru(tab,template,name){
  pendingTab=tab||null;pendingTemplate=template||null;pendingNew=true;pendingName=name||null;
@@ -568,7 +576,7 @@ function renderHome(){
  $("#featGrid").innerHTML=FEATURES.map((f,i)=>`<button class="feat" data-feat="${i}"><div class="art" role="img" aria-label="Foto manusia ${f.t}" style="${photoStyle("features.jpg",3,3,i)}"><span class="tag">${f.tag}</span></div><div class="cap"><b>${f.t}</b><span>${f.d}</span></div></button>`).join("");
  $$("#featGrid .feat").forEach(b=>b.onclick=()=>{const f=FEATURES[+b.dataset.feat];
   mulaiProyekBaru(f.tab,null,"Proyek "+f.t);toast("Pilih video dulu, langsung kubuka fiturnya")});
- $("#tplGrid").innerHTML=TEMPLATES.map((t,i)=>`<button class="feat" data-tpl="${i}"><div class="art" role="img" aria-label="Foto manusia ${t.name}" style="${photoStyle("templates.jpg",2,2,i)}"><span class="tag">TEMPLATE</span></div><div class="cap"><b>${t.name}</b><span>Sekali ketuk langsung jadi</span></div></button>`).join("");
+ $("#tplGrid").innerHTML=TEMPLATES.map((t,i)=>`<button class="feat" data-tpl="${i}"><div class="art" role="img" aria-label="Foto manusia ${t.name}" style="${photoStyle("templates.jpg",2,2,i%4)}"><span class="tag">TEMPLATE</span></div><div class="cap"><b>${t.name}</b><span>Sekali ketuk langsung jadi</span></div></button>`).join("");
  $$("#tplGrid .feat").forEach(b=>b.onclick=()=>{const t=TEMPLATES[+b.dataset.tpl];
   mulaiProyekBaru(null,t,t.name);toast("Pilih video, template "+t.name+" langsung kupasang")});
  const QI={hd:"hd",makeup:"face",live:"live",efek:"spark",body:"body",cerah:"sun",rapi:"wand",music:"music"};
@@ -708,7 +716,7 @@ function buildPanels(){
   <h4 style="margin-top:14px">Animasi Teks</h4>
   ${chips("textAnimChips",[["","Diam"],["type","Ketik"],["slide","Meluncur"],["pulse","Berdenyut"],["bounce","Memantul"]])}
   <h4 style="margin-top:14px">Stiker</h4>
-  ${chips("stickerChips",[["","Tanpa"],["star","Bintang"],["heart","Hati"],["bolt","Petir"],["crown","Mahkota"],["fire","Api"],["music","Nada Musik"],["check","Centang"]])}
+  ${chips("stickerChips",[["","Tanpa"],["star","Bintang"],["heart","Hati"],["bolt","Petir"],["crown","Mahkota"],["fire","Api"],["music","Nada Musik"],["check","Centang"],["play","Play"],["pause","Jeda"],["mic","Mikrofon"],["cover","Kamera"],["sun","Matahari"],["wand","Sihir"],["spark","Kilau"],["live","Live"]])}
   <h4 style="margin-top:14px">Animasi Stiker</h4>
   ${chips("stickerAnimChips",[["","Diam"],["spin","Berputar"],["pulse","Berdenyut"],["float","Melayang"]])}
   ${slider("stickerX","Posisi X stiker",5,95)}${slider("stickerY","Posisi Y stiker",5,95)}${slider("stickerSize","Ukuran stiker",24,140)}
@@ -729,7 +737,14 @@ function buildPanels(){
  <section class="panel" data-panel="sub"><h4>Subtitle Otomatis</h4><p class="sub" id="subNote">Putar video, lalu tekan Rekam Suara dan bicara dekat mikrofon — atau putar suara video keras-keras. Pengenal suara browser (Chrome) mengubahnya jadi teks bertanda waktu yang menempel di video.</p>
   <div class="chips"><button class="chip" id="subRecBtn">${ic("mic",15)} Rekam Suara</button><button class="chip" id="subAddBtn">Tambah manual</button><button class="chip" id="subSrtBtn">Unduh .SRT</button><button class="chip" id="subClearBtn">Hapus semua</button></div>
   ${sw("subOnSw","Tampilkan subtitle di video")}
+  <h4 style="margin-top:14px">Gaya Subtitle</h4>
+  ${chips("subStyleChips",[["karaoke","Karaoke Kata"],["pop","Pop Besar"],["clean","Bersih"],["neon","Neon"]])}
   ${slider("subSize","Ukuran subtitle",16,54)}
+  <h4 style="margin-top:18px">Teks ke Suara Bahasa Indonesia</h4>
+  <p class="sub">Tulis naskah, dengarkan suara HP membacanya, dan pasang sebagai subtitle karaoke. Suara pratinjau memakai suara bawaan HP; saat ekspor, subtitle karaokenya ikut menempel di video.</p>
+  <textarea id="ttsIn" rows="3" placeholder="Tulis naskah suara di sini..." style="width:100%;background:#1a1a1d;color:#fff;border:1px solid #333;border-radius:12px;padding:12px;font:inherit"></textarea>
+  ${slider("ttsRate","Kecepatan suara",50,180)}${slider("ttsPitch","Nada suara",50,180)}
+  <div class="chips"><button class="chip" id="ttsPlayBtn">Dengarkan Suara</button><button class="chip" id="ttsSubBtn">Pasang Jadi Subtitle Karaoke</button><button class="chip" id="ttsStopBtn">Berhenti</button></div>
   <div id="subList" class="kbd">Belum ada subtitle.</div>
  </section>
  <section class="panel" data-panel="live"><h4>Live Photo</h4><p class="sub">Potongan 3 detik berulang dari posisi sekarang — untuk wallpaper bergerak &amp; status.</p>
@@ -1090,11 +1105,21 @@ function drawFrame(target,opts={}){
   if(cue){const fs=S.subSize/540*W;c2.font=`700 ${fs}px system-ui`;c2.textAlign="center";
    const words=cue.text.split(" ");let lines=[""],li=0;
    for(const w of words){if(c2.measureText(lines[li]+" "+w).width>W*.86&&lines[li]){lines.push(w);li++}else lines[li]=(lines[li]+" "+w).trim()}
+   const prog=clamp((playT-cue.t)/(cue.d||2.6),0,1);
    lines.slice(-2).forEach((ln,k)=>{
     const ty=H*.92-(lines.slice(-2).length-1-k)*fs*1.35;
     const tw=c2.measureText(ln).width;
-    c2.fillStyle="rgba(0,0,0,.62)";c2.beginPath();c2.roundRect(W/2-tw/2-fs*.35,ty-fs*.92,tw+fs*.7,fs*1.3,fs*.28);c2.fill();
-    c2.fillStyle="#fff";c2.fillText(ln,W/2,ty)})}
+    c2.fillStyle=S.subStyle==="neon"?"rgba(20,0,40,.72)":"rgba(0,0,0,.62)";c2.beginPath();c2.roundRect(W/2-tw/2-fs*.35,ty-fs*.92,tw+fs*.7,fs*1.3,fs*.28);c2.fill();
+    if(S.subStyle==="karaoke"||S.subStyle==="pop"){
+     const ws=ln.split(" "),active=Math.floor(prog*words.length);
+     let x=W/2-tw/2;c2.textAlign="left";
+     ws.forEach((w,wi)=>{const gi=words.indexOf(w);
+      c2.fillStyle=gi<=active?"#00e5c3":"#fff";
+      if(S.subStyle==="pop"&&gi===active){c2.save();c2.translate(x+c2.measureText(w).width/2,ty-fs*.35);c2.scale(1.18,1.18);c2.textAlign="center";c2.fillText(w,0,fs*.35);c2.restore()}
+      else c2.fillText(w,x,ty);
+      x+=c2.measureText(w+" ").width});
+     c2.textAlign="center";
+    }else{c2.fillStyle=S.subStyle==="neon"?"#7df9ff":"#fff";c2.fillText(ln,W/2,ty)}})}
  }
  c2.restore();
 }
@@ -1979,6 +2004,24 @@ function bindUI(){
  $("#subClearBtn").onclick=()=>{snapshot();S.subs=[];syncSubs();autosave()};
  $("#subSrtBtn").onclick=downloadSrt;
  $("#subRecBtn").onclick=toggleSubRec;
+ bindChips("#subStyleChips",()=>S.subStyle||"karaoke",v=>S.subStyle=v);
+ bindSlider("#ttsRate",()=>S.ttsRate||100,v=>S.ttsRate=v,v=>Math.round(v)+"%");
+ bindSlider("#ttsPitch",()=>S.ttsPitch||100,v=>S.ttsPitch=v,v=>Math.round(v)+"%");
+ const ttsIn=$("#ttsIn");if(ttsIn){ttsIn.value=S.ttsText||"";ttsIn.oninput=e=>{S.ttsText=e.target.value;autosave()}}
+ const speakTTS=()=>{const t=($("#ttsIn").value||"").trim();if(!t)return toast("Tulis naskah dulu");
+  if(!("speechSynthesis" in window))return toast("Suara bawaan tidak tersedia di browser ini");
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="id-ID";
+  u.rate=(S.ttsRate||100)/100;u.pitch=(S.ttsPitch||100)/100;
+  const v=speechSynthesis.getVoices().find(v=>/^id/i.test(v.lang));if(v)u.voice=v;
+  speechSynthesis.speak(u);toast("Membacakan naskah bahasa Indonesia")};
+ $("#ttsPlayBtn").onclick=speakTTS;
+ $("#ttsStopBtn").onclick=()=>{if("speechSynthesis" in window)speechSynthesis.cancel()};
+ $("#ttsSubBtn").onclick=()=>{const t=($("#ttsIn").value||"").trim();if(!t)return toast("Tulis naskah dulu");
+  snapshot();const parts=t.match(/[^.!?]+[.!?]?/g).map(x=>x.trim()).filter(Boolean);
+  let at=playT;parts.forEach(part=>{const d=Math.max(1.8,part.split(/\s+/).length*.42/((S.ttsRate||100)/100));
+   S.subs.push({t:at,text:part,d});at+=d});
+  S.subs.sort((a,b)=>a.t-b.t);S.subOn=true;S.subStyle="karaoke";syncUI();autosave();speakTTS();
+  toast(parts.length+" subtitle karaoke terpasang")};
  $("#liveBtn").onclick=()=>exportVideo({livePhoto:true});
  $("#coverBtn").onclick=()=>{
   const [w,h]=EXPORT_DIMS["1080"][S.ratio];const c=document.createElement("canvas");c.width=w;c.height=h;
@@ -2008,6 +2051,7 @@ function syncSubs(){
 function syncUI(){
  $$("#panels [id]").forEach(el=>{if(el._sync)el._sync()});
  $("#textIn").value=S.text;$("#textColor").value=S.textColor;
+ const _tts=$("#ttsIn");if(_tts&&document.activeElement!==_tts)_tts.value=S.ttsText||"";
  $("#chromaColor").value=S.chromaColor;$("#bgColor").value=S.bgColor;
  syncClipUI();syncBlur();syncSubs();syncAudioUI();
  const mn=$("#musicName");if(mn)mn.textContent=S.music==="upload"?(S.musicName||"Musik unggahanmu"):"";
